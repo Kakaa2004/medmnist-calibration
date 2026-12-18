@@ -1,0 +1,35 @@
+# Baseline: cross-entropy on PneumoniaMNIST (binary).
+experiment_name: pneumonia_ce
+seed: 42
+device: auto
+output_root: outputs
+
+data:
+  dataset: pneumoniamnist
+  data_dir: data
+  image_size: 64
+  batch_size: 128
+  num_workers: 0
+
+model:
+  arch: smallcnn
+  pretrained: false
+
+loss:
+  name: ce
+
+train:
+  epochs: 30
+  optimizer: adamw
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine
+  early_stopping_patience: 8
+  select_metric: val_nll
+  amp: false
+  grad_clip: 5.0
+
+eval:
+  temperature_scaling: true
+  ece_bins: 15
+  coverage_targets: [0.8, 0.9, 1.0]

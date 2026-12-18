@@ -1,0 +1,22 @@
+{
+  "dataset": "MedMNIST v2 (zenodo release)",
+  "medmnist_version": "3.0.2",
+  "downloaded_at": "2026-12-17",
+  "source_urls": {
+    "pneumoniamnist.npz": "https://zenodo.org/records/10526214/files/pneumoniamnist.npz?download=1",
+    "dermamnist.npz": "https://zenodo.org/records/10526214/files/dermamnist.npz?download=1"
+  },
+  "files": {
+    "pneumoniamnist.npz": {
+      "md5": "28209eda62fecd6e6a2d98b1501bb15f",
+      "sha256": "e1792d3f03751cb101e99f19a63b3c1941436c988665f47853417b05be250cd8",
+      "bytes": 4170669
+    },
+    "dermamnist.npz": {
+      "md5": "0744692d530f8e62ec473284d019b0c7",
+      "sha256": "1a309fec2e33bb6aba88e7d078e5ccbb9736c84a0b415ac197eb3c8fa331e050",
+      "bytes": 19725078
+    }
+  },
+  "note": "Downloaded locally via proxy, uploaded to the experiment container over SFTP, and verified against the MD5 values above before use. Raw .npz files are not committed to Git."
+}

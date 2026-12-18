@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tools
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data and generated artifacts
+data/*.npz
+data/*.pt
+outputs/*
+!outputs/results_per_run.csv
+!outputs/results_summary.csv
+!outputs/*.png
+runs/
+artifacts/
+*.pt
+*.pth
+*.ckpt
+
+# Notebook checkpoints and OS files
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
