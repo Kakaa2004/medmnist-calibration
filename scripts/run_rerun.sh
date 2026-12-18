@@ -3,6 +3,12 @@
 # pneumonia_ce_notemp control (CE checkpoints re-evaluated with T = 1).
 set -euo pipefail
 
+# Make cuBLAS work deterministically, as requested by torch's runtime warning
+# when deterministic algorithms are enabled with CUDA >= 10.2. Respect a
+# caller-provided value; training is still subject to PyTorch's documented
+# CUDA reproducibility caveats for other operators.
+export CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"
+
 ROOT="${PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 if [[ -z "${PYTHON:-}" ]]; then
   if [[ -x "$ROOT/.venv/bin/python" ]]; then

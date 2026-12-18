@@ -92,7 +92,7 @@ def collect_environment_info(device: torch.device) -> dict[str, str]:
     if device.type == "cuda":
         index = device.index or 0
         gpu_name = torch.cuda.get_device_name(index)
-        gpu_total_memory = f"{torch.cuda.get_device_properties(index).total_memory}"
+        gpu_total_memory = f"{_cuda_total_memory(index)}"
     return {
         "python": sys.version.split()[0],
         "platform": platform.platform(),
@@ -100,7 +100,7 @@ def collect_environment_info(device: torch.device) -> dict[str, str]:
         "torchvision": _package_version("torchvision"),
         "numpy": np.__version__,
         "medmnist": _package_version("medmnist"),
-        "scikit_learn": _package_version("sklearn"),
+        "scikit_learn": _package_version("scikit-learn"),
         "pandas": _package_version("pandas"),
         "cuda_available": str(torch.cuda.is_available()),
         "cuda_version": str(torch.version.cuda),
@@ -120,6 +120,19 @@ def _package_version(name: str) -> str:
         return metadata.version(name)
     except metadata.PackageNotFoundError:
         return "not-installed"
+
+
+def _cuda_total_memory(index: int) -> int:
+    """Return CUDA memory in bytes, including on virtualized GPU drivers.
+
+    Some container drivers report ``total_memory == 0`` through the device
+    properties API even though a GPU is usable. ``mem_get_info`` still reports
+    the real capacity there, so use it only as a fallback.
+    """
+    total = int(torch.cuda.get_device_properties(index).total_memory)
+    if total <= 0:
+        total = int(torch.cuda.mem_get_info(index)[1])
+    return total
 
 
 def get_git_dirty() -> str:
