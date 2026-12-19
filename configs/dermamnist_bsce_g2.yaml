@@ -6,10 +6,10 @@ seed: 42
 device: auto
 output_root: outputs
 data:
-  dataset: pneumoniamnist
+  dataset: dermamnist
   data_dir: data
   image_size: 64
-  batch_size: 128
+  batch_size: 64
   num_workers: 0
 model:
   arch: smallcnn
@@ -21,7 +21,7 @@ loss:
   bsce_normalize: false
   bsce_weight_floor: 0.0
 train:
-  epochs: 30
+  epochs: 40
   optimizer: adamw
   lr: 0.001
   weight_decay: 0.0001

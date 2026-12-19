@@ -75,7 +75,7 @@ def test_bsce_gradient_equals_detached_weighted_ce() -> None:
     torch.manual_seed(3)
     logits = torch.randn(12, 4, requires_grad=True)
     targets = torch.randint(0, 4, (12,))
-    cfg = LossConfig(name="bsce_gra")  # official defaults: p=2, gamma=4
+    cfg = LossConfig(name="bsce_gra")  # official training defaults: p=1, gamma=1
 
     output = compute_loss(logits, targets, cfg)
     output.loss.backward()
@@ -83,7 +83,7 @@ def test_bsce_gradient_equals_detached_weighted_ce() -> None:
 
     with torch.no_grad():
         probs = F.softmax(logits.detach(), dim=-1)
-        weights = generalized_brier_uncertainty(probs, targets, 2.0, 4.0)
+        weights = generalized_brier_uncertainty(probs, targets, 1.0, 1.0)
     logits_reference = logits.detach().clone().requires_grad_(True)
     ce = F.cross_entropy(logits_reference, targets, reduction="none")
     (weights * ce).mean().backward()
@@ -105,7 +105,7 @@ def test_bsce_gradient_differs_without_detach() -> None:
 
     logits2 = logits.detach().clone().requires_grad_(True)
     probs = F.softmax(logits2, dim=-1)
-    weights = generalized_brier_uncertainty(probs, targets, 2.0, 4.0)
+    weights = generalized_brier_uncertainty(probs, targets, 1.0, 1.0)
     weights = weights / weights.mean().clamp_min(1e-8)
     (weights * F.cross_entropy(logits2, targets, reduction="none")).mean().backward()
     no_detach_grad = logits2.grad
@@ -127,7 +127,7 @@ def test_course_variant_normalization_and_floor_are_optional() -> None:
 
     with torch.no_grad():
         probs = F.softmax(logits.detach(), dim=-1)
-        raw = generalized_brier_uncertainty(probs, targets, 2.0, 4.0)
+        raw = generalized_brier_uncertainty(probs, targets, 1.0, 1.0)
         weights = (raw / raw.mean().clamp_min(1e-8)).clamp_min(0.05)
     logits_reference = logits.detach().clone().requires_grad_(True)
     ce = F.cross_entropy(logits_reference, targets, reduction="none")

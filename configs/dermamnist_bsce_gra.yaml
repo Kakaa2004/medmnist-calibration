@@ -1,8 +1,9 @@
-# Main method: BSCE-GRA, faithful to the official implementation
-# (Jinxu-Lin/BSCE-GRA, BSCELossGra): weight = ||y_onehot - p||_p ** gamma
-# with p=2, gamma=4 (official train script), i.e. the squared per-sample
-# Brier score. No batch-mean normalisation / weight floor (official has
-# none); those are pre-declared course variants kept in ablation configs.
+# Legacy migrated/high-weight sensitivity arm (not the official default):
+# BSCE-GRA weight = ||y_onehot - p||_p ** gamma with p=2, gamma=4, i.e. the
+# squared per-sample Brier weight.  The official training entry defaults are
+# gamma=1, p=1 (see dermamnist_bsce_gra_g1p1.yaml); gamma=2, p=2 is the
+# Brier-weighted arm.  Keep this filename for reproducibility of the first
+# course-scale run.  No batch-mean normalisation or weight floor is used.
 
 experiment_name: derma_bsce_gra
 seed: 42

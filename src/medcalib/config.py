@@ -55,23 +55,23 @@ class ModelConfig:
 class LossConfig:
     """Loss settings.
 
-    ``bsce_*`` parameters follow the official BSCE-GRA implementation
-    (``Jinxu-Lin/BSCE-GRA``, ``BSCELossGra``): the per-sample weight is
-    ``||y_onehot - p||_p ** gamma``, i.e. with ``norm_order=2`` and
-    ``gamma=4`` the weight is the *squared* per-sample Brier score
-    ``(sum_c (p_c - y_c)^2)^2``. In the ``(sum |p_c - y_c|^a)^b`` notation
-    this corresponds to ``b = gamma / a``.
+    ``bsce_*`` parameters follow the weight family used by the official
+    BSCE-GRA code (``Jinxu-Lin/BSCE-GRA``): the per-sample weight is
+    ``||y_onehot - p||_p ** gamma``.  The training entry point's defaults,
+    and therefore this configuration default, are ``norm_order=1`` and
+    ``gamma=1``.  The Brier-weighted version uses ``norm_order=2`` and
+    ``gamma=2``; ``gamma=4`` squares that weight and is retained only as an
+    explicit sensitivity arm, not as a default.
 
     ``bsce_normalize`` (batch-mean weight normalisation) and
     ``bsce_weight_floor`` (minimum weight) do NOT exist in the official
-    implementation; they are pre-declared course variants and default to
-    off so the main configuration stays faithful to the paper.
+    implementation; they are optional ablation variants and default to off.
     """
 
     name: str = "ce"
     focal_gamma: float = 2.0
-    bsce_norm_order: float = 2.0
-    bsce_gamma: float = 4.0
+    bsce_norm_order: float = 1.0
+    bsce_gamma: float = 1.0
     bsce_normalize: bool = False
     bsce_weight_floor: float = 0.0
 

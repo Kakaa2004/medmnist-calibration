@@ -8,14 +8,15 @@
 
 ## 功能与方法
 
-- **三种损失对比**：交叉熵（CE）、Focal、BSCE-GRA。BSCE-GRA 权重严格对齐
+- **三种损失对比**：交叉熵（CE）、Focal、BSCE-GRA。BSCE-GRA 权重形式对齐
   官方实现 `BSCELossGra`：`w(p, y) = ||y_onehot − p||_p ** γ`。该类的
   构造签名为 `gamma=0, norm=1, size_average=False`；官方训练入口的 argparse
-  默认值为 `gamma=1.0, bsce_norm=1`，并由工厂函数显式传入。主配置的
-  `p=2, γ=4`（即逐样本 Brier 分数的平方
-  `(Σ_c (p_c − y_c)^2)^2`；等价于广义 Brier 记号 `(Σ_c |p_c − y_c|^a)^b`
-  中的 `b = γ/a`）是参照官方随附的**普通 BSCE** 脚本设置所作的课程选择，
-  不是 GRA 的官方默认值或现成调用。权重在 `no_grad` 中计算（stop-gradient），梯度等价于
+  默认值为 `gamma=1.0, bsce_norm=1`，并由工厂函数显式传入。本项目分别考察
+  官方训练入口默认的 L1 权重 `p=1, γ=1`（`configs/*_bsce_gra_g1p1.yaml`）、
+  经典 Brier 权重 `p=2, γ=2`（`configs/*_bsce_g2.yaml`，逐样本权重即 Brier 分数）
+  与先前迁移自**普通 BSCE** 脚本的高权重 `p=2, γ=4`（Brier 分数的平方；
+  `configs/*_bsce_gra.yaml`，仅作敏感性/历史对照，并非 GRA 的官方默认）。
+  权重在 `no_grad` 中计算（stop-gradient），梯度等价于
   `stopgrad(w) · ∂L_CE/∂θ`；该等价性有专门的单元测试，并附带与官方权重
   公式的数值等价性测试（float32/float64、多组 norm/γ 组合）。
 - **课程变体（预声明、非官方）**：批次均值权重归一化与权重下限（0.05）联合启用。
@@ -89,15 +90,18 @@ python scripts/run_experiment_matrix.py --dataset pneumoniamnist --epochs 1 --se
 ## 训练与评估
 
 ```bash
-# 单次训练（默认 3 个损失 × 3 种子的矩阵见下）
-python -m medcalib.cli train --config configs/pneumoniamnist_bsce_gra.yaml --seed 42
+# 单次训练（以官方训练入口默认的 γ=1,p=1 为例）
+python -m medcalib.cli train --config configs/pneumoniamnist_bsce_gra_g1p1.yaml --seed 42
 
 # 训练后在测试集上评估一次（温度缩放 + 选择性预测指标 + 图）
-python -m medcalib.cli evaluate --config configs/pneumoniamnist_bsce_gra.yaml --seed 42
+python -m medcalib.cli evaluate --config configs/pneumoniamnist_bsce_gra_g1p1.yaml --seed 42
 
-# 主实验矩阵：3 损失 × 3 种子（种子 42/7/2026），自动汇总
+# 初轮矩阵：CE / Focal / 当时使用的 γ=4 迁移臂，3 种子自动汇总
 python scripts/run_experiment_matrix.py --dataset pneumoniamnist
 python scripts/run_experiment_matrix.py --dataset dermamnist
+
+# 外审后补充的官方默认、Brier 权重与阶数对照（4 配置 × 3 种子）
+bash scripts/run_review_extensions.sh
 ```
 
 ## 评估与测试
@@ -122,6 +126,17 @@ python scripts/summarize_results.py --output-root outputs
 `outputs/results_summary.csv`（均值±标准差）。报告写作均以这两份脚本生成
 的表格为准，不允许手工抄写均值。汇总表中的协议字段按 `42/7/2026` 的同一种子
 顺序配对，不对种子、温度等求均值；报告中的 T* 均值由逐 run 表单独算出。
+
+外审后，除原有 `results_per_run.csv` / `results_summary.csv` 外，还可用以下脚本
+从全部固定检查点复算验证/测试诊断及配对测试集 bootstrap（均为确定性随机种子）：
+
+```bash
+python scripts/review_diagnostics.py --output-root outputs --save-dir outputs/review_analysis
+python scripts/review_bootstrap.py --output-root outputs --save-dir outputs/review_analysis
+```
+
+新增的 12 次训练（官方默认 `γ=1,p=1`、`γ=1,p=2` 阶数对照、Brier `γ=2,p=2`）
+是在初稿结果之后进行的探索性复核，不属于下方 2026-12-18 的初轮 30 次独立重跑。
 
 本项目已完成的主实验与消融结果（3 种子均值±标准差、运行命令、代码版本、
 环境记录）见 `outputs/results_summary.csv`、`outputs/results_per_run.csv`
@@ -170,6 +185,10 @@ bash scripts/run_rerun.sh
 
 ## 已知限制与偏差声明
 
+- **权重配置**：官方训练入口默认 `γ=1,p=1`；经典 Brier 权重是 `γ=2,p=2`，
+  而 `γ=4,p=2` 是迁移配置。早期版本曾把后者误称为“主方法/官方默认”，现保留
+  其配置文件名和结果以支持复现，但不再作为官方默认的代表；新版报告已补跑
+  前两种权重并与 CE、Focal 按相同种子和模型选择协议比较。
 - **Loss reduction**：官方 `BSCELossGra` 对 batch 求和（`size_average=False`），
   本实现取逐样本均值。两者只差整体常数 1/N 的梯度缩放，但该常数进入 AdamW
   自适应更新、梯度裁剪与早停后会改变训练轨迹，不严格等价；这是预声明的复现
