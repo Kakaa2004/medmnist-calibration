@@ -4,6 +4,7 @@ No checkpoint is modified.  Validation logits are re-read only to describe
 the direction of miscalibration on the split used to fit temperature; test
 predictions are used for confidence direction and per-class error analysis.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -12,7 +13,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
 
 from medcalib.calibration import apply_temperature
 from medcalib.config import ExperimentConfig
@@ -87,12 +87,16 @@ def main() -> None:
 
         # Frozen raw test predictions: confidence direction and per-class errors.
         pred = pd.read_csv(metrics_path.parent / "predictions_test.csv")
-        probs = pred[[c for c in pred.columns if c.startswith("p") and c[1:].isdigit()]].to_numpy()
+        probs = pred[
+            [c for c in pred.columns if c.startswith("p") and c[1:].isdigit()]
+        ].to_numpy()
         y = pred["label"].to_numpy(int)
         yhat = pred["pred"].to_numpy(int)
         row["n_test"] = len(y)
         row["test_mean_conf_raw"] = float(probs.max(1).mean())
-        row["test_gap_raw"] = row["test_mean_conf_raw"] - float(payload["metrics_raw"]["accuracy"])
+        row["test_gap_raw"] = row["test_mean_conf_raw"] - float(
+            payload["metrics_raw"]["accuracy"]
+        )
         logits = np.log(np.clip(probs, 1e-300, 1.0))
         z = logits / T
         z -= z.max(1, keepdims=True)
@@ -106,7 +110,10 @@ def main() -> None:
         row["test_ece_scaled"] = float(payload["metrics_temperature_scaled"]["ece"])
         # Keep the frozen test metrics beside the validation diagnostics so
         # every table in the report can be regenerated from this one export.
-        for suffix, payload_key in (("raw", "metrics_raw"), ("scaled", "metrics_temperature_scaled")):
+        for suffix, payload_key in (
+            ("raw", "metrics_raw"),
+            ("scaled", "metrics_temperature_scaled"),
+        ):
             for key in ("accuracy", "macro_f1", "auroc", "nll", "brier", "ece", "aurc"):
                 row[f"test_{key}_{suffix}"] = float(payload[payload_key][key])
             for coverage in ("0.8", "0.9", "1.0"):
@@ -137,8 +144,11 @@ def main() -> None:
                     "f1": f1,
                 }
             )
-        print(f"diagnostics {name} seed{seed}: val ECE raw={row['val_ece_raw']:.4f} "
-              f"scaled={row['val_ece_scaled']:.4f}", flush=True)
+        print(
+            f"diagnostics {name} seed{seed}: val ECE raw={row['val_ece_raw']:.4f} "
+            f"scaled={row['val_ece_scaled']:.4f}",
+            flush=True,
+        )
     pd.DataFrame(rows).to_csv(out / "validation_and_confidence.csv", index=False)
     pd.DataFrame(bin_rows).to_csv(out / "validation_reliability_bins.csv", index=False)
     pd.DataFrame(class_rows).to_csv(out / "classwise_test.csv", index=False)

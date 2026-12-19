@@ -6,6 +6,7 @@ is the seed-averaged metric difference (method minus CE).  This quantifies
 test-sampling uncertainty conditional on the three trained models; it does not
 replace independent training-seed replication or a significance test.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,7 +16,9 @@ import numpy as np
 import pandas as pd
 
 
-def metric_rows(probs: np.ndarray, labels: np.ndarray, n_bins: int = 15) -> dict[str, np.ndarray]:
+def metric_rows(
+    probs: np.ndarray, labels: np.ndarray, n_bins: int = 15
+) -> dict[str, np.ndarray]:
     """Return vectors of metrics for a stack of bootstrap probability matrices."""
     b, n, k = probs.shape
     pred = probs.argmax(axis=2)
@@ -37,7 +40,7 @@ def metric_rows(probs: np.ndarray, labels: np.ndarray, n_bins: int = 15) -> dict
         denom = 2 * tp + fp + fn
         f1s.append(np.divide(2 * tp, denom, out=np.zeros(b), where=denom > 0))
     macro_f1 = np.mean(f1s, axis=0)
-    correct = (pred == y)
+    correct = pred == y
     ece = np.zeros(b)
     for j in range(n_bins):
         lo, hi = j / n_bins, (j + 1) / n_bins
@@ -94,20 +97,24 @@ def main() -> None:
                 path = root / exp / f"seed{seed}" / "predictions_test.csv"
                 frame = pd.read_csv(path)
                 cols = [c for c in frame if c.startswith("p") and c[1:].isdigit()]
-                data[(short, seed)] = (frame[cols].to_numpy(float), frame["label"].to_numpy(int))
+                data[(short, seed)] = (
+                    frame[cols].to_numpy(float),
+                    frame["label"].to_numpy(int),
+                )
         n = len(next(iter(data.values()))[1])
-        k = next(iter(data.values()))[0].shape[1]
         idx = rng.integers(0, n, size=(args.bootstrap, n), dtype=np.int32)
-        boot = {key: {m: np.zeros(args.bootstrap) for m in metric_names} for key in data}
+        boot = {
+            key: {m: np.zeros(args.bootstrap) for m in metric_names} for key in data
+        }
         for key, (probs, y) in data.items():
             for start in range(0, args.bootstrap, args.bse):
-                sel = idx[start:start + args.bse]
+                sel = idx[start : start + args.bse]
                 # Shape (chunk, n, k)
                 sampled = probs[sel]
                 # The resampled rows must be paired with their own labels.
                 got = metric_rows(sampled, y[sel])
                 for m in metric_names:
-                    boot[key][m][start:start + args.bse] = got[m]
+                    boot[key][m][start : start + args.bse] = got[m]
             for m in metric_names:
                 boot[key][m] -= boot[("ce", key[1])][m] if key[0] != "ce" else 0
         # Point estimates recomputed from the frozen per-sample predictions.
@@ -117,9 +124,16 @@ def main() -> None:
                 for seed in seeds:
                     probs, y = data[(short, seed)]
                     vals.append(float(metric_rows(probs[None], y)[m][0]))
-                point_rows.append({"dataset": dataset, "method": short, "metric": m,
-                                   "seed_mean": np.mean(vals), "seed_sd": np.std(vals, ddof=1),
-                                   "seeds": "/".join(map(str, seeds))})
+                point_rows.append(
+                    {
+                        "dataset": dataset,
+                        "method": short,
+                        "metric": m,
+                        "seed_mean": np.mean(vals),
+                        "seed_sd": np.std(vals, ddof=1),
+                        "seeds": "/".join(map(str, seeds)),
+                    }
+                )
         for short in mapping:
             if short == "ce":
                 continue
@@ -128,20 +142,42 @@ def main() -> None:
                 diffs = np.mean([boot[(short, seed)][m] for seed in seeds], axis=0)
                 lo, hi = np.quantile(diffs, [0.025, 0.975])
                 # Report the observed paired difference, not the bootstrap mean.
-                diff_point = float(next(
-                    row["seed_mean"] for row in point_rows
-                    if row["dataset"] == dataset and row["method"] == short and row["metric"] == m
-                ) - next(
-                    row["seed_mean"] for row in point_rows
-                    if row["dataset"] == dataset and row["method"] == "ce" and row["metric"] == m
-                ))
-                boot_rows.append({"dataset": dataset, "contrast": f"{short}-ce", "metric": m,
-                                  "difference": diff_point,
-                                  "ci95_low": lo, "ci95_high": hi,
-                                  "bootstrap_reps": args.bootstrap, "seed": args.seed})
+                diff_point = float(
+                    next(
+                        row["seed_mean"]
+                        for row in point_rows
+                        if row["dataset"] == dataset
+                        and row["method"] == short
+                        and row["metric"] == m
+                    )
+                    - next(
+                        row["seed_mean"]
+                        for row in point_rows
+                        if row["dataset"] == dataset
+                        and row["method"] == "ce"
+                        and row["metric"] == m
+                    )
+                )
+                boot_rows.append(
+                    {
+                        "dataset": dataset,
+                        "contrast": f"{short}-ce",
+                        "metric": m,
+                        "difference": diff_point,
+                        "ci95_low": lo,
+                        "ci95_high": hi,
+                        "bootstrap_reps": args.bootstrap,
+                        "seed": args.seed,
+                    }
+                )
         for i in range(args.bootstrap):
-            coverage_rows.append({"dataset": dataset, "replicate": i,
-                                  "distinct_test_cases": len(np.unique(idx[i]))})
+            coverage_rows.append(
+                {
+                    "dataset": dataset,
+                    "replicate": i,
+                    "distinct_test_cases": len(np.unique(idx[i])),
+                }
+            )
     pd.DataFrame(point_rows).to_csv(out / "bootstrap_point_estimates.csv", index=False)
     pd.DataFrame(boot_rows).to_csv(out / "bootstrap_differences.csv", index=False)
     pd.DataFrame(coverage_rows).to_csv(out / "bootstrap_coverage.csv", index=False)
