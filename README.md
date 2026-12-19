@@ -46,7 +46,7 @@ medmnist-calibration/
 
 ## 环境要求
 
-- Python 3.10 / 3.11
+- Python 3.10–3.12（RTX 3090 容器的完整重跑使用 Python 3.12.3）
 - PyTorch 2.x（CUDA 11.8/12.x 可选，CPU 也能跑完默认配置）；注意需要
   NumPy 1.x（`numpy<2`，与按 1.x 编译的 torch 构建兼容，见 constraints.txt）
 - 建议 GPU 显存 ≥ 4GB（ResNet-18 时 ≥ 8GB）
@@ -129,6 +129,17 @@ python scripts/summarize_results.py --output-root outputs
 `docs/experiments.md` 是实验记录模板，不是结果表。`epochs` 是配置的训练上限；
 实际训练轮数受早停影响，不等于该字段。
 
+**独立全流程重跑（2026-12-18 至 19）**：修复后的 `scripts/run_rerun.sh` 在
+授权课程的 RTX 3090 容器中，从提交源码的干净检出 `4b4a236` 跑完 30 次训练、
+30 次主评估和 3 次 `pneumonia_ce_notemp` 重评，15:43:43–17:14:32 UTC
+（北京时间 23:43:43–次日 01:14:32，约 90.8 分钟）内无失败结束。重跑生成的
+33 行 × 25 列逐 run 表与既有 `outputs/results_per_run.csv` 在统一换行符后
+逐字节一致（23 个数值列最大绝对差均为 0）；30 份新 `run_meta.json` 均记录
+干净的代码提交 `4b4a236`、scikit-learn 1.6.1 与 RTX 3090 的
+25,296,044,032 字节显存，cuBLAS 非确定性警告为 0。原始运行证据不改写，
+新证据与核验细节见提交材料的"05_运行证据"及
+[docs/rerun_verification.md](docs/rerun_verification.md)。
+
 完整矩阵可按顺序重跑（已存在的受保护评估需要人工处理，脚本不会静默覆盖）：
 
 ```bash
@@ -139,7 +150,10 @@ bash scripts/run_rerun.sh
 `python`）；可用 `PROJECT_ROOT`、`PYTHON`、`RERUN_LOG` 等环境变量覆盖。任何一步
 失败即非零退出，只有重评（含 `pneumonia_ce_notemp` 的显式 `--overwrite`）与汇总
 全部成功后才写 `RERUN_DONE`。`pneumonia_ce_notemp` 复用三个 CE 检查点，是
-30 次训练之外的 3 次不独立对照评估，不是额外训练。
+30 次训练之外的 3 次不独立对照评估，不是额外训练。脚本把 `ROOT/src` 置于
+`PYTHONPATH` 最前，避免虚拟环境中指向别的 clone 的 editable 安装被误导入；
+并默认设置 `CUBLAS_WORKSPACE_CONFIG=:4096:8`，消除可避免的 cuBLAS
+非确定性警告。
 
 指标口径：测试集只评估一次；温度 T 在验证集上拟合；报告同时给出"原始"
 与"温度缩放后"两组指标以区分训练期校准与后处理校准。
@@ -166,7 +180,8 @@ bash scripts/run_rerun.sh
 - 本项目是公开 MedMNIST 基准上的算法实验，不构成临床验证；措辞避免
   "可用于诊断/安全可靠"等超出证据的表述。
 - 随机实验至少 3 个种子（主表），报告均值与波动；固定种子不保证跨硬件
-  逐位一致，目标是相同流程与统计结论。
+  逐位一致，目标是相同流程与统计结论。同一容器、同一软件栈的完整重跑
+  在本项目中得到逐指标完全相同的数值（见 `docs/rerun_verification.md`）。
 
 ## 数据与第三方代码来源
 
